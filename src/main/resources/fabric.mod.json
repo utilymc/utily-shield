@@ -1,0 +1,30 @@
+{
+	"schemaVersion": 1,
+	"id": "utily-shield",
+	"version": "${version}",
+	"name": "Utily Shield",
+	"description": "Protects your computer from resource packs that try to attack it. Fonts from resource packs load without their hinting programs, where the Minecraft2Shell attack runs. An official Utily addon that also works on its own. Open source (GPL-3.0).",
+	"authors": ["Utily"],
+	"contact": {
+		"sources": "https://github.com/utilymc/utily-shield"
+	},
+	"license": "GPL-3.0-only",
+	"environment": "client",
+	"mixins": ["utily-shield.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.17.0",
+		"minecraft": "${mc_range}",
+		"java": ">=${java}"
+	},
+	"suggests": {
+		"utily": "*"
+	},
+	"custom": {
+		"utily": {
+			"addon": "internal"
+		},
+		"modmenu": {
+			"parent": "utily"
+		}
+	}
+}

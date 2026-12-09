@@ -1,0 +1,65 @@
+// Shared build logic for every versions/<mc>/ project. Each sets in its gradle.properties:
+//   minecraft_version, java_version, mc_range
+def remap = project.plugins.hasPlugin('net.fabricmc.fabric-loom-remap')
+def mc = project.property('minecraft_version').toString()
+def javaVersion = project.property('java_version').toString() as int
+
+base {
+	archivesName = "utily-shield-fabric-${mc}"
+}
+version = rootProject.shieldVersion
+group = rootProject.property('maven_group')
+
+sourceSets {
+	main {
+		java.srcDirs = [rootProject.file('src/main/java')]
+		resources.srcDirs = [rootProject.file('src/main/resources')]
+	}
+}
+
+loom {
+	mods {
+		"utily-shield" { sourceSet sourceSets.main }
+	}
+	runConfigs.configureEach {
+		ideConfigGenerated = false
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${mc}"
+	if (remap) {
+		mappings loom.officialMojangMappings()
+		modImplementation "net.fabricmc:fabric-loader:${rootProject.property('loader_version')}"
+	} else {
+		implementation "net.fabricmc:fabric-loader:${rootProject.property('loader_version')}"
+	}
+}
+
+processResources {
+	def props = [
+		version : project.version,
+		mc_range: project.property('mc_range'),
+		java    : javaVersion
+	]
+	inputs.properties props
+	filesMatching('fabric.mod.json') {
+		expand props
+	}
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(javaVersion)
+	}
+	withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = javaVersion
+	options.encoding = 'UTF-8'
+}
+
+jar {
+	from(rootProject.file('LICENSE')) { rename { "LICENSE_utily-shield" } }
+}

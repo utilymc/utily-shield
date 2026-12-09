@@ -1,0 +1,13 @@
+{
+	"required": true,
+	"package": "dev.utily.shield.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"GlyphLoadMixin",
+		"GlyphUploadMixin",
+		"FontFaceMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

@@ -1,0 +1,15 @@
+pluginManagement {
+	repositories {
+		maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'utily-shield'
+
+// One jar per Minecraft version, all from the same code in src/ (versions/<mc>/ only says which Minecraft).
+['1.21.11', '26.1.2', '26.2', '26.3'].each { v ->
+	include ":mc-$v"
+	project(":mc-$v").projectDir = file("versions/$v")
+}
