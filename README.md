@@ -7,6 +7,10 @@ of Utily.
 
 Utily Shield is open source under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only).
 
+**Status:** 0.1.0 is the first alpha. It covers fonts; shaders, images and sounds from packs come later (see the
+roadmap on [utilymc.net/shield](https://utilymc.net/shield/)). Release notes: [English](release-notes/0.1.0/en_us/desc.md),
+[German](release-notes/0.1.0/de_de/desc.md).
+
 ## What it does
 
 | Protection | How |
