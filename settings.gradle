@@ -8,8 +8,16 @@ pluginManagement {
 
 rootProject.name = 'utily-shield'
 
-// One jar per Minecraft version, all from the same code in src/ (versions/<mc>/ only says which Minecraft).
-['1.21.11', '26.1.2', '26.2', '26.3'].each { v ->
+// One jar per Minecraft version, every release from 1.21 to the newest, all from the same code in src/
+// (versions/<mc>/ only says which Minecraft and which small variant of src/variants/ it needs).
+file('versions').listFiles().findAll { it.isDirectory() }*.name.sort { a, b ->
+	def x = a.tokenize('.')*.toInteger(), y = b.tokenize('.')*.toInteger()
+	for (int i = 0; i < Math.max(x.size(), y.size()); i++) {
+		int c = (i < x.size() ? x[i] : 0) <=> (i < y.size() ? y[i] : 0)
+		if (c != 0) return c
+	}
+	0
+}.each { v ->
 	include ":mc-$v"
 	project(":mc-$v").projectDir = file("versions/$v")
 }

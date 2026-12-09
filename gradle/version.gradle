@@ -1,5 +1,5 @@
 // Shared build logic for every versions/<mc>/ project. Each sets in its gradle.properties:
-//   minecraft_version, java_version, mc_range
+//   minecraft_version, java_version, mc_range, screen (minecraft | gui: which src/variants/screen-* it uses)
 def remap = project.plugins.hasPlugin('net.fabricmc.fabric-loom-remap')
 def mc = project.property('minecraft_version').toString()
 def javaVersion = project.property('java_version').toString() as int
@@ -12,7 +12,7 @@ group = rootProject.property('maven_group')
 
 sourceSets {
 	main {
-		java.srcDirs = [rootProject.file('src/main/java')]
+		java.srcDirs = [rootProject.file('src/main/java'), rootProject.file("src/variants/screen-${project.property('screen')}/java")]
 		resources.srcDirs = [rootProject.file('src/main/resources')]
 	}
 }
