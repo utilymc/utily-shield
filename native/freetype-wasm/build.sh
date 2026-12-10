@@ -37,7 +37,7 @@ CFLAGS=(--target=wasm32-wasip1 -O2 -DFT2_BUILD_LIBRARY '-DFT_CONFIG_MODULES_H=<f
 
 files=(
 	base/ftsystem.c base/ftinit.c base/ftdebug.c base/ftbase.c
-	base/ftbbox.c base/ftbitmap.c base/ftglyph.c base/ftmm.c base/ftgasp.c base/ftsynth.c
+	base/ftbbox.c base/ftbitmap.c base/ftglyph.c base/ftmm.c base/ftgasp.c base/ftsynth.c base/ftfntfmt.c
 	sfnt/sfnt.c truetype/truetype.c cff/cff.c
 	psaux/psaux.c pshinter/pshinter.c psnames/psnames.c
 	smooth/smooth.c autofit/autofit.c
