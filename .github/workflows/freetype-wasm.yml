@@ -1,0 +1,41 @@
+# Builds FreeType as WebAssembly for Utily Shield (native/freetype-wasm) and keeps freetype.wasm as an artifact.
+name: FreeType WebAssembly
+
+on:
+  push:
+    paths:
+      - 'native/freetype-wasm/**'
+      - '.github/workflows/freetype-wasm.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  WASI_SDK_VERSION: '34'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+
+      - name: wasi-sdk
+        run: |
+          v="$WASI_SDK_VERSION"
+          curl -fsSL -o wasi-sdk.tar.gz "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-$v/wasi-sdk-$v.0-x86_64-linux.tar.gz"
+          sudo mkdir -p /opt/wasi-sdk
+          sudo tar xf wasi-sdk.tar.gz -C /opt/wasi-sdk --strip-components=1
+          /opt/wasi-sdk/bin/clang --version
+
+      - name: Build
+        run: WASI_SDK=/opt/wasi-sdk bash native/freetype-wasm/build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freetype-wasm
+          path: native/freetype-wasm/build/freetype.wasm
+          if-no-files-found: error
