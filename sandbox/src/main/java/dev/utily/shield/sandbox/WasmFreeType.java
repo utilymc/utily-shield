@@ -230,15 +230,27 @@ public final class WasmFreeType {
 
 		/** Calls {@code action(codepoint, glyph)} for every character of the font's charmap, in order. */
 		public void forEachChar(IntBinaryOperator action) throws SandboxException {
-			int c = run(() -> call(firstChar, face, scratch));
-			int glyph = memory.readInt(scratch);
+			int[] glyph = new int[1];
+			int c = firstChar(glyph);
 			int guard = 0x110000;
-			while (glyph != 0 && guard-- > 0) {
-				action.applyAsInt(c, glyph);
-				int prev = c;
-				c = run(() -> call(nextChar, face, prev, scratch));
-				glyph = memory.readInt(scratch);
+			while (glyph[0] != 0 && guard-- > 0) {
+				action.applyAsInt(c, glyph[0]);
+				c = nextChar(c, glyph);
 			}
+		}
+
+		/** The first character of the charmap like FT_Get_First_Char; its glyph goes to {@code glyph[0]} (0: none). */
+		public int firstChar(int[] glyph) throws SandboxException {
+			int c = run(() -> call(firstChar, face, scratch));
+			glyph[0] = memory.readInt(scratch);
+			return c;
+		}
+
+		/** The character after {@code codepoint} like FT_Get_Next_Char; its glyph goes to {@code glyph[0]} (0: none). */
+		public int nextChar(int codepoint, int[] glyph) throws SandboxException {
+			int c = run(() -> call(nextChar, face, codepoint, scratch));
+			glyph[0] = memory.readInt(scratch);
+			return c;
 		}
 
 		/** Loads a glyph; 0 or FreeType's error. */
@@ -267,6 +279,8 @@ public final class WasmFreeType {
 			if (width <= 0 || rows <= 0) return new byte[0];
 			if ((long) width * rows > 16L << 20) throw new SandboxException("glyph bitmap too large: " + width + "x" + rows);
 			int pitch = run(() -> call(bitmapPitch, face));
+			// 8-bit coverage has at least one byte per pixel; anything narrower is a 1-bit or packed bitmap
+			if (Math.abs(pitch) < width) throw new SandboxException("the glyph bitmap is not 8-bit coverage");
 			int start = run(() -> call(bitmap, face));
 			if (start == 0) return new byte[0];
 			byte[] out = new byte[width * rows];
@@ -277,6 +291,9 @@ public final class WasmFreeType {
 			}
 			return out;
 		}
+
+		/** False once the font was closed or the sandbox trapped. */
+		public boolean isOpen() { return !closed; }
 
 		@Override
 		public void close() {
