@@ -10,13 +10,33 @@ repositories {
 	mavenCentral()
 }
 
+// Build step: Chicory's compiler turns freetype.wasm into JVM bytecode (CompileWasm), so FreeType runs as plain classes
+// instead of in Chicory's interpreter. Only the build needs the compiler and ASM; the classes need Chicory's runtime.
+sourceSets {
+	aot
+}
+
 dependencies {
 	api "com.dylibso.chicory:runtime:${chicory}"
 	api "com.dylibso.chicory:wasi:${chicory}"
+	aotImplementation "com.dylibso.chicory:compiler:${chicory}"
 	testImplementation platform('org.junit:junit-bom:5.11.4')
 	testImplementation 'org.junit.jupiter:junit-jupiter'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
+
+def wasm = file('src/main/resources/dev/utily/shield/sandbox/freetype.wasm')
+def aotOut = layout.buildDirectory.dir('generated/freetype-aot')
+def compileFreeTypeWasm = tasks.register('compileFreeTypeWasm', JavaExec) {
+	description = 'Compiles freetype.wasm to JVM bytecode with Chicory\'s compiler.'
+	classpath = sourceSets.aot.runtimeClasspath
+	mainClass = 'dev.utily.shield.sandbox.aot.CompileWasm'
+	inputs.file(wasm)
+	outputs.dir(aotOut)
+	doFirst { delete(aotOut) }
+	args wasm.absolutePath, aotOut.get().asFile.absolutePath, 'dev.utily.shield.sandbox.FreeTypeMachine'
+}
+sourceSets.main.output.dir(aotOut, builtBy: compileFreeTypeWasm)
 
 java {
 	toolchain {

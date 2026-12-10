@@ -61,21 +61,42 @@ class WasmFreeTypeTest {
 
 	@Test
 	void rendersManyGlyphs() throws Exception {
-		try (var face = WasmFreeType.open(arial())) {
-			face.setPixelSizes(0, 24);
-			long t0 = System.nanoTime();
-			int rendered = 0;
-			for (int c = 32; c < 0x250; c++) {
-				int glyph = face.charIndex(c);
-				if (glyph == 0) continue;
-				assertEquals(0, face.loadGlyph(glyph, WasmFreeType.LOAD_DEFAULT));
-				assertEquals(0, face.render());
-				face.bitmap();
-				rendered++;
-			}
-			System.out.printf("%d glyphs in %.1f ms%n", rendered, (System.nanoTime() - t0) / 1e6);
-			assertTrue(rendered > 300);
+		assertTrue(WasmFreeType.compiled(), "the build compiles freetype.wasm to bytecode");
+		byte[] font = arial();
+		try {
+			double interpreted = msPerGlyph(font, true), compiled = msPerGlyph(font, false);
+			System.out.printf("per glyph (load hinted, render, copy; after warm-up): interpreter %.3f ms, compiled %.3f ms, %.1fx%n",
+					interpreted, compiled, interpreted / compiled);
+			assertTrue(compiled < interpreted, "the compiled module is faster");
+		} finally {
+			WasmFreeType.useInterpreter(false);
 		}
+	}
+
+	/** Renders U+0020..U+024F at 24 px a few times and returns the time per glyph of the last round. */
+	private static double msPerGlyph(byte[] font, boolean interpreter) throws Exception {
+		WasmFreeType.useInterpreter(interpreter);
+		assertEquals(!interpreter, WasmFreeType.compiled());
+		double ms = 0;
+		for (int round = 0; round < (interpreter ? 2 : 4); round++) {
+			try (var face = WasmFreeType.open(font)) {
+				face.setPixelSizes(0, 24);
+				long t0 = System.nanoTime();
+				int rendered = 0;
+				for (int c = 32; c < 0x250; c++) {
+					int glyph = face.charIndex(c);
+					if (glyph == 0) continue;
+					assertEquals(0, face.loadGlyph(glyph, WasmFreeType.LOAD_DEFAULT));
+					assertEquals(0, face.render());
+					face.bitmap();
+					rendered++;
+				}
+				assertTrue(rendered > 300);
+				ms = (System.nanoTime() - t0) / 1e6 / rendered;
+				System.out.printf("%s round %d: %d glyphs, %.3f ms per glyph%n", interpreter ? "interpreter" : "compiled", round, rendered, ms);
+			}
+		}
+		return ms;
 	}
 
 	@Test

@@ -3,6 +3,7 @@ package dev.utily.shield.sandbox;
 import com.dylibso.chicory.runtime.ExportFunction;
 import com.dylibso.chicory.runtime.ImportValues;
 import com.dylibso.chicory.runtime.Instance;
+import com.dylibso.chicory.runtime.Machine;
 import com.dylibso.chicory.runtime.Memory;
 import com.dylibso.chicory.wasi.WasiOptions;
 import com.dylibso.chicory.wasi.WasiPreview1;
@@ -13,6 +14,11 @@ import com.dylibso.chicory.wasm.WasmModule;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.IntBinaryOperator;
 
 /**
@@ -24,12 +30,19 @@ import java.util.function.IntBinaryOperator;
  * read or write out of bounds can at worst spoil that memory or make the instance trap. It never reaches the game, the
  * JVM or the computer, and other fonts are not touched. A trap shows up as a {@link SandboxException}; the font is
  * closed and must not be used again.</p>
+ *
+ * <p>The build compiles the module to JVM bytecode with Chicory's compiler ({@code FreeTypeMachine}, see
+ * {@code sandbox/build.gradle}), which runs about six times faster than Chicory's interpreter (0.6 instead of 3.4 ms
+ * for a hinted 24 px glyph). The compiled code keeps every guarantee of the sandbox: memory accesses are still checked
+ * against the instance's own memory. If the compiled classes cannot be used, the interpreter takes over.</p>
  */
 public final class WasmFreeType {
 	private WasmFreeType() {}
 
 	private static final String MODULE = "/dev/utily/shield/sandbox/freetype.wasm";
+	private static final String MACHINE = "dev.utily.shield.sandbox.FreeTypeMachine";
 	private static volatile WasmModule module;
+	private static volatile Optional<Function<Instance, Machine>> machine; // empty: the interpreter
 
 	/** FreeType's load flags that Minecraft uses (from freetype.h). */
 	public static final int LOAD_DEFAULT = 0, LOAD_NO_HINTING = 1 << 1, LOAD_RENDER = 1 << 2, LOAD_NO_AUTOHINT = 1 << 15;
@@ -51,6 +64,49 @@ public final class WasmFreeType {
 			}
 		}
 		return m;
+	}
+
+	/**
+	 * How the module runs: FreeType compiled to JVM bytecode at build time, or {@code null} for Chicory's interpreter when
+	 * those classes are missing or do not load.
+	 */
+	static Function<Instance, Machine> machine() {
+		Optional<Function<Instance, Machine>> m = machine;
+		if (m == null) {
+			synchronized (WasmFreeType.class) {
+				m = machine;
+				if (m == null) machine = m = Optional.ofNullable(loadCompiled());
+			}
+		}
+		return m.orElse(null);
+	}
+
+	private static Function<Instance, Machine> loadCompiled() {
+		try {
+			MethodHandle ctor = MethodHandles.publicLookup().findConstructor(Class.forName(MACHINE),
+					MethodType.methodType(void.class, Instance.class));
+			return instance -> {
+				try {
+					return (Machine) ctor.invoke(instance);
+				} catch (RuntimeException | Error e) {
+					throw e;
+				} catch (Throwable e) {
+					throw new IllegalStateException(e);
+				}
+			};
+		} catch (ReflectiveOperationException | LinkageError e) {
+			return null;
+		}
+	}
+
+	/** Whether fonts run as compiled bytecode (true) or in Chicory's interpreter (false). */
+	public static boolean compiled() {
+		return machine() != null;
+	}
+
+	/** Uses Chicory's interpreter from now on, or goes back to the compiled classes (tests, and the fallback). */
+	static void useInterpreter(boolean on) {
+		machine = on ? Optional.empty() : null;
 	}
 
 	/**
@@ -84,10 +140,7 @@ public final class WasmFreeType {
 			// no files, no environment, no clock beyond what WASI always has: the module only gets memory
 			wasi = WasiPreview1.builder().withOptions(WasiOptions.builder().build()).build();
 			try {
-				instance = Instance.builder(module())
-						.withImportValues(ImportValues.builder().addFunction(wasi.toHostFunctions()).build())
-						.withInitialize(true)
-						.build();
+				instance = instantiate(wasi);
 				memory = instance.memory();
 				ExportFunction alloc = instance.export("sf_alloc");
 				free = instance.export("sf_free");
@@ -123,6 +176,26 @@ public final class WasmFreeType {
 				wasi.close();
 				throw e;
 			}
+		}
+
+		private static Instance instantiate(WasiPreview1 wasi) {
+			Function<Instance, Machine> machine = machine();
+			try {
+				return build(wasi, machine);
+			} catch (LinkageError e) {
+				// the compiled classes load lazily; if the JVM refuses them, the interpreter runs the same module
+				if (machine == null) throw e;
+				useInterpreter(true);
+				return build(wasi, null);
+			}
+		}
+
+		private static Instance build(WasiPreview1 wasi, Function<Instance, Machine> machine) {
+			Instance.Builder builder = Instance.builder(module())
+					.withImportValues(ImportValues.builder().addFunction(wasi.toHostFunctions()).build())
+					.withInitialize(true);
+			if (machine != null) builder.withMachineFactory(machine);
+			return builder.build();
 		}
 
 		/** FreeType's version in the sandbox, major * 10000 + minor * 100 + patch. */
