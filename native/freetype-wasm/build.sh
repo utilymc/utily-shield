@@ -29,7 +29,10 @@ fi
 tar xf "$tarball"
 SRC="$WORK/freetype-$FREETYPE_VERSION"
 
+# FreeType's smooth renderer uses setjmp/longjmp: in WebAssembly that needs the exception handling proposal (exnref),
+# which Chicory runs; libsetjmp comes with wasi-sdk.
 CFLAGS=(--target=wasm32-wasip1 -O2 -DFT2_BUILD_LIBRARY '-DFT_CONFIG_MODULES_H=<ftmodule.h>'
+	-mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false
 	-I "$HERE/config" -I "$SRC/include")
 
 files=(
@@ -49,7 +52,7 @@ done
 
 # the module: shield_ft.c and FreeType, as a reactor (no main; the host calls _initialize once, then the sf_* functions)
 "$CC" "${CFLAGS[@]}" -mexec-model=reactor \
-	"$HERE/shield_ft.c" "${objs[@]}" \
+	"$HERE/shield_ft.c" "${objs[@]}" -lsetjmp \
 	-Wl,--strip-all \
 	-o "$WORK/freetype.wasm"
 
