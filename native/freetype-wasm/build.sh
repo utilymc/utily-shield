@@ -4,44 +4,52 @@
 #
 #   WASI_SDK=/opt/wasi-sdk native/freetype-wasm/build.sh
 #
-# FreeType comes as the release tarball from the official download server; its SHA-256 is checked when FREETYPE_SHA256
-# is set and printed in any case.
+# FreeType comes as the release tarball from the official download server, checked against FREETYPE_SHA256. It is
+# compiled file by file as FreeType's docs/INSTALL.ANY describes, with only the modules in config/ftmodule.h
+# (TrueType, CFF, hinting, the smooth renderer).
 set -euo pipefail
 
 FREETYPE_VERSION="${FREETYPE_VERSION:-2.15.0}"
+FREETYPE_SHA256="${FREETYPE_SHA256:-93cd47eb719c325107f2d3cf087d06299e944c3b48a40b55537302304dea1dd5}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$HERE/build"
 WASI_SDK="${WASI_SDK:?set WASI_SDK to the wasi-sdk directory}"
 CC="$WASI_SDK/bin/clang"
 
-rm -rf "$WORK" && mkdir -p "$WORK" && cd "$WORK"
+rm -rf "$WORK" && mkdir -p "$WORK/obj" && cd "$WORK"
 
 tarball="freetype-$FREETYPE_VERSION.tar.xz"
 curl -fsSL -o "$tarball" "https://download.savannah.gnu.org/releases/freetype/$tarball"
 sha="$(sha256sum "$tarball" | cut -d' ' -f1)"
 echo "FreeType $FREETYPE_VERSION sha256 $sha"
-if [ -n "${FREETYPE_SHA256:-}" ] && [ "$sha" != "$FREETYPE_SHA256" ]; then
+if [ "$sha" != "$FREETYPE_SHA256" ]; then
 	echo "checksum mismatch, expected $FREETYPE_SHA256" >&2
 	exit 1
 fi
 tar xf "$tarball"
 SRC="$WORK/freetype-$FREETYPE_VERSION"
 
-# FreeType as a static library for WASI: no zlib, bzip2, png, brotli or HarfBuzz from outside
-cmake -S "$SRC" -B "$WORK/ft" -G Ninja \
-	-DCMAKE_TOOLCHAIN_FILE="$WASI_SDK/share/cmake/wasi-sdk.cmake" \
-	-DWASI_SDK_PREFIX="$WASI_SDK" \
-	-DCMAKE_BUILD_TYPE=Release \
-	-DCMAKE_C_FLAGS="-O2" \
-	-DBUILD_SHARED_LIBS=OFF \
-	-DFT_DISABLE_ZLIB=ON -DFT_DISABLE_BZIP2=ON -DFT_DISABLE_PNG=ON \
-	-DFT_DISABLE_HARFBUZZ=ON -DFT_DISABLE_BROTLI=ON
-cmake --build "$WORK/ft"
+CFLAGS=(--target=wasm32-wasip1 -O2 -DFT2_BUILD_LIBRARY '-DFT_CONFIG_MODULES_H=<ftmodule.h>'
+	-I "$HERE/config" -I "$SRC/include")
+
+files=(
+	base/ftsystem.c base/ftinit.c base/ftdebug.c base/ftbase.c
+	base/ftbbox.c base/ftbitmap.c base/ftglyph.c base/ftmm.c base/ftgasp.c base/ftsynth.c
+	sfnt/sfnt.c truetype/truetype.c cff/cff.c
+	psaux/psaux.c pshinter/pshinter.c psnames/psnames.c
+	smooth/smooth.c autofit/autofit.c
+	gzip/ftgzip.c
+)
+objs=()
+for f in "${files[@]}"; do
+	o="$WORK/obj/$(echo "$f" | tr '/' '_').o"
+	"$CC" "${CFLAGS[@]}" -c "$SRC/src/$f" -o "$o"
+	objs+=("$o")
+done
 
 # the module: shield_ft.c and FreeType, as a reactor (no main; the host calls _initialize once, then the sf_* functions)
-"$CC" --target=wasm32-wasip1 -O2 -mexec-model=reactor \
-	-I "$SRC/include" \
-	"$HERE/shield_ft.c" "$WORK/ft/libfreetype.a" \
+"$CC" "${CFLAGS[@]}" -mexec-model=reactor \
+	"$HERE/shield_ft.c" "${objs[@]}" \
 	-Wl,--strip-all \
 	-o "$WORK/freetype.wasm"
 
