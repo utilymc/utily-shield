@@ -4,7 +4,13 @@ plugins {
 	id 'java-library'
 }
 
-def chicory = '1.7.5'
+def chicory = rootProject.property('chicory_version')
+
+base {
+	archivesName = 'utily-shield-sandbox'
+}
+version = rootProject.shieldVersion
+group = rootProject.property('maven_group')
 
 repositories {
 	mavenCentral()

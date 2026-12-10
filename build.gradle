@@ -24,7 +24,7 @@ tasks.register('buildAll') {
 	doLast {
 		def out = file('build/release')
 		out.mkdirs()
-		subprojects.each { p ->
+		subprojects.findAll { it.path.startsWith(':mc-') }.each { p ->
 			p.fileTree('build/libs').matching { include "*-${shieldVersion}.jar" }.each { f ->
 				java.nio.file.Files.copy(f.toPath(), new File(out, f.name).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
 			}

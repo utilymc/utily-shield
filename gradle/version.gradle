@@ -34,6 +34,14 @@ dependencies {
 	} else {
 		implementation "net.fabricmc:fabric-loader:${rootProject.property('loader_version')}"
 	}
+
+	// FreeType in WebAssembly and the Chicory runtime that runs it, nested in the jar (jar-in-jar); fonts from
+	// resource packs never reach the game's native FreeType
+	implementation project(':sandbox')
+	include project(':sandbox')
+	for (String m : ['runtime', 'wasm', 'wasi', 'log']) {
+		include "com.dylibso.chicory:${m}:${rootProject.property('chicory_version')}"
+	}
 }
 
 processResources {
