@@ -21,3 +21,6 @@ file('versions').listFiles().findAll { it.isDirectory() }*.name.sort { a, b ->
 	include ":mc-$v"
 	project(":mc-$v").projectDir = file("versions/$v")
 }
+
+// FreeType in WebAssembly (Chicory), plain Java without Minecraft; the version projects bundle it
+include ':sandbox'

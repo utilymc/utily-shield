@@ -1,0 +1,39 @@
+// FreeType in WebAssembly for Utily Shield: freetype.wasm (built by .github/workflows/freetype-wasm.yml from
+// native/freetype-wasm) runs in Chicory, a WebAssembly runtime in plain Java. No Minecraft here.
+plugins {
+	id 'java-library'
+}
+
+def chicory = '1.7.5'
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	api "com.dylibso.chicory:runtime:${chicory}"
+	api "com.dylibso.chicory:wasi:${chicory}"
+	testImplementation platform('org.junit:junit-bom:5.11.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	options.release = 21
+	options.encoding = 'UTF-8'
+}
+
+test {
+	useJUnitPlatform()
+	testLogging {
+		events 'passed', 'failed', 'skipped'
+		showStandardStreams = true
+		exceptionFormat = 'full'
+	}
+}
