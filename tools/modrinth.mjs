@@ -4,6 +4,8 @@
 //   node tools/modrinth.mjs login              ask for the Modrinth token (hidden) and keep it
 //   node tools/modrinth.mjs status             the project and its versions
 //   node tools/modrinth.mjs release 0.1.0      create the project as a draft if it is missing, upload what is missing
+//   node tools/modrinth.mjs texts 0.1.0        put modrinth/description.md on the project page and modrinth/release-0.1.0.md
+//                                              as the changelog of every Modrinth version of 0.1.0
 //   node tools/modrinth.mjs forget             delete the kept token
 //
 // The token (modrinth.com, Settings, Personal access tokens; scopes: Create projects, Read projects, Write projects,
@@ -151,7 +153,7 @@ async function release(version) {
 	}
 	console.log(`Project ${project.title} (${project.slug}), status ${project.status}.`);
 	const notesFile = path.join(ROOT, 'release-notes', version, 'en_us', 'desc.md');
-	const changelog = fs.readFileSync(notesFile, 'utf8').replace(/^# .*\n+/, '');
+	const changelog = releaseText(version);
 	const channel = /alpha/i.test(fs.readFileSync(notesFile, 'utf8').split('\n')[0]) ? 'alpha' : /beta/i.test(fs.readFileSync(notesFile, 'utf8').split('\n')[0]) ? 'beta' : 'release';
 	const jars = fs.readdirSync(path.join(ROOT, 'build', 'release')).filter((f) => f.endsWith(`-${version}.jar`));
 	if (!jars.length) throw new Error(`No jars for ${version} in build/release: run gradlew buildAll -Prelease`);
@@ -185,6 +187,29 @@ async function release(version) {
 	if (project.status === 'draft') console.log(`\nThe project is a draft: open https://modrinth.com/mod/${SLUG}/settings, add a gallery if you like, and submit it for review. Modrinth makes it public after the review.`);
 }
 
+// the changelog of a version on Modrinth: modrinth/release-<version>.md (with its banner and dividers), else the plain
+// release notes
+function releaseText(version) {
+	const own = path.join(ROOT, 'modrinth', `release-${version}.md`);
+	if (fs.existsSync(own)) return fs.readFileSync(own, 'utf8');
+	return fs.readFileSync(path.join(ROOT, 'release-notes', version, 'en_us', 'desc.md'), 'utf8').replace(/^# .*\n+/, '');
+}
+
+async function texts(version) {
+	await signIn(false);
+	const project = await call('GET', `/project/${SLUG}`);
+	if (!project) throw new Error(`No project ${SLUG} on Modrinth.`);
+	await call('PATCH', `/project/${project.id}`, { body: fs.readFileSync(path.join(ROOT, 'modrinth', 'description.md'), 'utf8') });
+	console.log(`${project.title}: description updated from modrinth/description.md`);
+	const changelog = releaseText(version);
+	const versions = (await call('GET', `/project/${project.id}/version`) || []).filter((v) => v.version_number.split('+')[0] === version);
+	for (const v of versions) {
+		await call('PATCH', `/version/${v.id}`, { changelog });
+		console.log(`  ${v.version_number}: changelog updated`);
+	}
+	if (!versions.length) console.log(`  no Modrinth version of ${version} yet`);
+}
+
 async function status() {
 	await signIn(false);
 	const project = await call('GET', `/project/${SLUG}`);
@@ -198,8 +223,9 @@ try {
 	if (command === 'login') await signIn(true);
 	else if (command === 'forget') { fs.rmSync(TOKEN_FILE, { force: true }); console.log('The kept token is deleted.'); }
 	else if (command === 'status') await status();
+	else if (command === 'texts' && arg) await texts(arg);
 	else if (command === 'release' && arg) await release(arg);
-	else console.log('usage: node tools/modrinth.mjs login | status | release <version> | forget');
+	else console.log('usage: node tools/modrinth.mjs login | status | release <version> | texts <version> | forget');
 } catch (err) {
 	console.error(`\n${err.message}`);
 	process.exitCode = 1;
