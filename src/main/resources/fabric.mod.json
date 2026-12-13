@@ -3,7 +3,7 @@
 	"id": "utily-shield",
 	"version": "${version}",
 	"name": "Utily Shield",
-	"description": "Protects your computer from resource packs that try to attack it. TrueType fonts from resource packs never reach the game's native FreeType: they run in FreeType compiled to WebAssembly, in a sandbox inside Java, where the Minecraft2Shell attack cannot get out. Text looks the same. An official Utily addon that also works on its own. Open source (GPL-3.0).",
+	"description": "Secures your game against attacks from outside, such as malicious resource packs: what Minecraft reads from them runs in a sandbox. Fonts first: TrueType fonts never reach the game's native FreeType, they run in FreeType compiled to WebAssembly inside Java, where the Minecraft2Shell attack cannot get out. Text looks the same. Shaders, images and sounds follow. An official Utily addon that also works on its own. Open source (GPL-3.0).",
 	"authors": ["UtilyMC"],
 	"contact": {
 		"homepage": "https://utilymc.net/shield/",

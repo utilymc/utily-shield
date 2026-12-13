@@ -1,24 +1,30 @@
 # Utily Shield
 
-A Fabric mod that protects your computer from resource packs that attack the game's native code. It runs in the
-background: no menu, no questions, and resource packs keep working. It is an official
+A Fabric mod that secures your game against attacks from outside on its native code, such as malicious resource
+packs: what Minecraft reads from them goes through a sandbox, closed off from your computer. It runs in the
+background: no menu, no questions, and everything keeps working. It is an official
 addon of [Utily](https://github.com/utilymc/Utily) and also works on its own. With Utily installed it shows up as part
 of Utily.
 
 Utily Shield is open source under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only).
 
-**Status:** 0.1.0 is the first alpha. It covers fonts; shaders, images and sounds from packs come later (see the
+**Status:** 0.1.0 is the first alpha. It puts fonts in the sandbox; shaders, images and sounds follow (see the
 roadmap on [utilymc.net/shield](https://utilymc.net/shield/)). Release notes: [English](release-notes/0.1.0/en_us/desc.md),
 [German](release-notes/0.1.0/de_de/desc.md).
 
 ## What it does
 
-| Protection | How |
-| --- | --- |
-| Fonts ([Minecraft2Shell](https://wurst.wiki/minecraft2shell)) | Every glyph of a TrueType font loads with `FT_LOAD_NO_HINTING` and `FT_LOAD_NO_AUTOHINT`, so FreeType never runs the font's hinting programs (`fpgm`, `prep` and the glyph instructions), where the attack runs. Fonts that FreeType would hint in any case are not loaded: FreeType treats some fonts as "tricky" by their family name alone and drops `FT_LOAD_NO_HINTING` for them, so a font could pretend to be one. |
+Minecraft hands what it gets from outside to native libraries written in C (FreeType for fonts, a shader compiler,
+image and sound decoders). Shield runs these libraries compiled to WebAssembly in a sandbox inside Java
+([Chicory](https://github.com/dylibso/chicory)), so a bug in them stays in the sandbox's memory and never reaches your
+computer.
 
-Text in fonts from resource packs looks a little softer without hinting. Minecraft's own fonts are bitmaps and stay
-the same.
+| Part of the game | Status | How |
+| --- | --- | --- |
+| Fonts ([Minecraft2Shell](https://wurst.wiki/minecraft2shell)) | 0.1.0 | TrueType fonts from resource packs never reach the game's native FreeType. FreeType 2.15.0 runs as WebAssembly (`sandbox/`, built by `.github/workflows/freetype-wasm.yml`) and answers every FreeType call Minecraft makes for that font, hinting included, so text looks the same. Fonts that another mod opens in native FreeType itself load with `FT_LOAD_NO_HINTING` and `FT_LOAD_NO_AUTOHINT`. |
+| Shaders (also Iris) | Next | Compiled in the sandbox before the graphics driver sees them. |
+| Images, sounds | Planned | Decoded in the sandbox. |
+| API for other mods | Planned | Other mods put their content in the sandbox too. |
 
 ## Minecraft versions
 

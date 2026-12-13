@@ -1,19 +1,21 @@
 # Utily Shield
 
-**Resource packs work. Your PC stays safe.**
+**Play what you want. Your game stays safe.**
 
-Utily Shield is a Fabric mod that protects your computer from resource packs that attack Minecraft's native code, such as the **Minecraft2Shell** font exploit. It runs in the background: no menu, no prompts, and your resource packs keep working. An official addon of [Utily](https://utilymc.net/utily/) that also works on its own.
+Utily Shield is a Fabric mod that secures your Minecraft against attacks from outside, such as malicious resource packs and the **Minecraft2Shell** font exploit. Whatever the game reads from them goes through a sandbox, closed off from your computer, so an attack stays inside it. It runs in the background: no menu, no prompts, and everything keeps working. An official addon of [Utily](https://utilymc.net/utily/) that also works on its own.
 
-> **Alpha.** 0.1.0 is the first public version. It covers fonts; shaders, images and sounds from packs come later (see the roadmap below).
+> **Alpha.** 0.1.0 is the first public version. It puts fonts in the sandbox; shaders, images and sounds follow (see the roadmap below).
 
 ## What it does
 
-- **Font protection**: every font from a resource pack loads without hinting (`FT_LOAD_NO_HINTING` and `FT_LOAD_NO_AUTOHINT`), so FreeType never runs the font's hinting programs, where the attack runs.
-- **No way around it**: FreeType treats some fonts as "tricky" by their family name alone and hints them anyway. Shield does not load such fonts, so a malicious font cannot slip past by claiming a tricky name.
-- **Every pack source**: your resource pack folder, server resource packs and world resource packs.
+- **Fonts in the sandbox**: fonts from resource packs never reach the game's own FreeType. Shield runs FreeType compiled to WebAssembly in a sandbox inside Java, so an attack like Minecraft2Shell cannot get out of it.
+- **Text looks the same**: the sandbox draws fonts exactly like Minecraft does, hinting included.
+- **Every source**: your resource pack folder, server resource packs and world resource packs.
 - **In the background**: nothing to set up and nothing to click.
 
-Text in fonts from resource packs looks a little softer without hinting. Minecraft's own fonts are bitmaps and stay the same.
+## Why a sandbox
+
+Minecraft hands what it gets from outside to native libraries written in C: FreeType for fonts, a shader compiler for shaders, decoders for images and sounds. A bug in one of them can let a crafted file run code on your computer. Shield does not try to spot bad files one by one. It runs these libraries in a sandbox, where a bug stays a bug and never reaches your PC. Fonts are the first part, the rest of the game follows step by step.
 
 ## Minecraft2Shell
 
@@ -21,6 +23,7 @@ Minecraft2Shell is a remote code execution exploit in Minecraft Java Edition, ma
 
 - **Affected**: Java Edition from 1.20.5 (snapshot 24w03a) on, on Windows, macOS and Linux.
 - **The fix upstream**: FreeType 2.15.0. Whether every Minecraft release already ships it has not been officially confirmed.
+- **Other fixes** switch font hinting off. That can be bypassed, because FreeType hints some fonts anyway because of their family name. Shield does not rely on that: the whole font runs in the sandbox.
 - **Shield is an extra layer**, not a replacement for updates: keep Minecraft and your mods up to date and accept resource packs only from servers you trust.
 
 ## Versions
@@ -31,9 +34,9 @@ Every Minecraft release from **1.21 to 26.4**, one file per version. Needs Fabri
 
 | | |
 | --- | --- |
-| **Now**: 0.1.0 Alpha | Font protection for every pack |
-| **Next** | Fonts in a sandbox: FreeType runs closed off |
-| **Planned** | Shaders (also Iris shader packs), images and sounds, an API for other mods |
+| **Now**: 0.1.0 Alpha | Fonts in the sandbox, for every pack |
+| **Next** | Shaders, also Iris shader packs: compiled in the sandbox before the graphics driver sees them |
+| **Planned** | Images and sounds, and an API so other mods can put their content in the sandbox too |
 | **Later** | Forge, NeoForge and Quilt |
 
 ## Good to know
