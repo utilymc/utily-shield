@@ -5,3 +5,5 @@ out/
 .idea/
 *.iml
 native/freetype-wasm/build/
+hs_err_pid*.log
+replay_pid*.log

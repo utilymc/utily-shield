@@ -47,5 +47,19 @@ gradlew buildAll              one jar per Minecraft version into build/release (
 gradlew buildAll -Prelease    the same with the plain version
 ```
 
+## Tests
+
+```
+gradlew :sandbox:test        the font sandbox without Minecraft: a hinted glyph, many glyphs, random bytes and
+                             broken fonts that fail cleanly or trap inside the sandbox
+node smoketest/run.mjs       the game itself, every version (or name some: node smoketest/run.mjs 1.21 26.4)
+```
+
+The smoke test starts each Minecraft version in a folder of its own (`versions/<mc>/run/smoketest`) with a resource
+pack whose TrueType font replaces Minecraft's default font, and a second, broken font. It checks the log (the sandbox
+starts, the pack font is opened in it, the broken font is refused, nothing else fails), saves a screenshot of the
+title screen and quits by itself. Results and screenshots go to `build/smoketest/`. It uses Arial from Windows; pass
+another font with `--font <file.ttf>`. The small mod in `smoketest/` that does this is never part of a release jar.
+
 Gradle runs on Java 25 (`gradle/gradle-daemon-jvm.properties`); 1.21.x compiles for Java 21, 26.x for Java 25. The
 code in `src/` is the same for every version; `versions/<mc>/` only names the Minecraft version.

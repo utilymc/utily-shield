@@ -71,3 +71,36 @@ tasks.withType(JavaCompile).configureEach {
 jar {
 	from(rootProject.file('LICENSE')) { rename { "LICENSE_utily-shield" } }
 }
+
+// Smoke test in the game, never part of a release jar: smoketest/ holds a small mod that waits for the first screen,
+// saves a screenshot and quits. smoketest/run.mjs prepares run/smoketest (a resource pack whose TrueType font replaces
+// Minecraft's default font) and checks the log; gradlew :mc-<version>:runSmokeTest only starts the game.
+sourceSets {
+	smoketest {
+		java.srcDirs = [rootProject.file('smoketest/src/java')]
+		resources.srcDirs = [rootProject.file('smoketest/src/resources')]
+		compileClasspath += main.compileClasspath + main.output
+		runtimeClasspath += main.runtimeClasspath + main.output
+	}
+}
+
+loom {
+	mods {
+		"utily-shield-smoketest" { sourceSet sourceSets.smoketest }
+	}
+	runs {
+		smokeTest {
+			client()
+			name 'Smoke test'
+			source sourceSets.smoketest
+			runDir 'run/smoketest'
+			programArgs '--width', '854', '--height', '480'
+			// a small heap: the test needs little, and a busy computer may have little memory to spare
+			vmArgs '-Xms256m', '-Xmx1536m'
+		}
+	}
+}
+
+tasks.withType(JavaCompile).matching { it.name == 'compileSmoketestJava' }.configureEach {
+	options.release = javaVersion
+}
