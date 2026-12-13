@@ -95,6 +95,13 @@ async function signIn(ask) {
 		if (!ask) throw new Error('No kept token. Run "node tools/modrinth.mjs login" in a terminal first.');
 		token = await askSecret('Modrinth token (not shown while you type or paste, Enter when done): ');
 	}
+	// a personal access token looks like mrp_ and letters and digits; anything else was pasted by mistake and is not
+	// kept (Modrinth answers public requests even with a wrong token, so this is the only check before an upload)
+	if (!/^mrp_[A-Za-z0-9]{20,}$/.test(token)) {
+		const what = `${token.length} characters, ${token.startsWith('mrp_') ? 'starts with mrp_' : 'does not start with mrp_'}${/\s/.test(token) ? ', contains spaces' : ''}`;
+		if (kept) fs.rmSync(TOKEN_FILE, { force: true });
+		throw new Error(`That is not a Modrinth token (${what}); nothing was kept. Copy it again from Settings, Personal access tokens, and run login again.`);
+	}
 	// checked with the project (Read projects), not with /user, which needs the extra scope Read user data
 	const check = await fetch(`${API}/project/${SLUG}`, { headers: { Authorization: token, 'User-Agent': UA } });
 	if (check.status === 401) {
