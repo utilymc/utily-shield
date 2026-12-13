@@ -95,17 +95,17 @@ async function signIn(ask) {
 		if (!ask) throw new Error('No kept token. Run "node tools/modrinth.mjs login" in a terminal first.');
 		token = await askSecret('Modrinth token (not shown while you type or paste, Enter when done): ');
 	}
-	const me = await call('GET', '/user');
-	if (!me) {
+	// checked with the project (Read projects), not with /user, which needs the extra scope Read user data
+	const check = await fetch(`${API}/project/${SLUG}`, { headers: { Authorization: token, 'User-Agent': UA } });
+	if (check.status === 401) {
 		if (kept) fs.rmSync(TOKEN_FILE, { force: true });
-		throw new Error('Modrinth did not accept the token. Make a new one and run login again.');
+		throw new Error(`Modrinth did not accept the token (401). What arrived: ${token.length} characters, ${token.startsWith('mrp_') ? 'starts with mrp_' : 'does not start with mrp_'}${/\s/.test(token) ? ', contains spaces' : ''}. Copy it again from Settings, Personal access tokens, and run login again.`);
 	}
 	if (!kept) {
 		saveToken(token);
 		console.log(`Token kept, encrypted for your Windows account, in ${TOKEN_FILE}`);
 	}
-	console.log(`Signed in to Modrinth as ${me.username}.`);
-	return me;
+	console.log(`Modrinth accepted the token (project ${SLUG}: ${check.status === 404 ? 'not there yet' : 'found'}).`);
 }
 
 // ------------------------------------------------------------------------------------------------ the project
