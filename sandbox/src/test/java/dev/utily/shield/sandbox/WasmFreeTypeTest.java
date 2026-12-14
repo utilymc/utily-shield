@@ -3,10 +3,13 @@ package dev.utily.shield.sandbox;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Random;
+import java.util.TreeMap;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -131,6 +134,62 @@ class WasmFreeTypeTest {
 		}
 		System.out.printf("broken fonts: %d opened, %d refused or trapped%n", opened, refused);
 		assertEquals(40, opened + refused);
+	}
+
+	@Test
+	void aFontWithoutGlyphsKeepsItsCharmap() throws Exception {
+		// a Unicode charmap but no maxp table, so FreeType finds no glyphs: native FreeType selects the charmap and the
+		// font loads empty. The sandbox must answer the same, or Minecraft drops the whole font (and the pack) it is in.
+		try (var face = WasmFreeType.open(tinyFont(true))) {
+			assertEquals(0, face.info()[2], "no glyphs");
+			assertEquals(0, face.selectCharmap(WasmFreeType.ENCODING_UNICODE));
+			int[] glyph = {-1};
+			face.firstChar(glyph);
+			assertEquals(0, glyph[0], "no characters");
+		}
+		// without any charmap FreeType refuses, as natively: invalid charmap handle
+		try (var face = WasmFreeType.open(tinyFont(false))) {
+			assertEquals(0x26, face.selectCharmap(WasmFreeType.ENCODING_UNICODE));
+		}
+	}
+
+	/** A TrueType font built here: head, hhea, hmtx, loca, glyf, post, a cmap for U+E000 and U+E001 if asked, no maxp. */
+	private static byte[] tinyFont(boolean cmap) {
+		var tables = new TreeMap<String, byte[]>();
+		ByteBuffer head = ByteBuffer.allocate(54);
+		head.putInt(0x00010000).putInt(0x00010000).putInt(0).putInt(0x5F0F3CF5).putShort((short) 0b10).putShort((short) 100);
+		tables.put("head", head.array()); // dates, bounds, style and loca format 0 stay zero
+		ByteBuffer hhea = ByteBuffer.allocate(36);
+		hhea.putInt(0x00010000).putShort((short) 85).putShort((short) -15).position(34);
+		hhea.putShort((short) 3);
+		tables.put("hhea", hhea.array());
+		tables.put("hmtx", ByteBuffer.allocate(12).putShort((short) 10).putShort((short) 0).putShort((short) 10)
+				.putShort((short) 0).putShort((short) 10).putShort((short) 0).array());
+		tables.put("loca", new byte[8]);
+		tables.put("glyf", new byte[4]);
+		tables.put("post", ByteBuffer.allocate(32).putInt(0x00030000).array());
+		if (cmap) {
+			ByteBuffer sub = ByteBuffer.allocate(32); // format 4: U+E000..U+E001 -> glyphs 1..2, then the end segment
+			sub.putShort((short) 4).putShort((short) 32).putShort((short) 0).putShort((short) 4).putShort((short) 4)
+					.putShort((short) 1).putShort((short) 0);
+			sub.putShort((short) 0xE001).putShort((short) 0xFFFF).putShort((short) 0);
+			sub.putShort((short) 0xE000).putShort((short) 0xFFFF);
+			sub.putShort((short) (1 - 0xE000)).putShort((short) 1);
+			sub.putShort((short) 0).putShort((short) 0);
+			tables.put("cmap", ByteBuffer.allocate(12 + 32).putShort((short) 0).putShort((short) 1).putShort((short) 3)
+					.putShort((short) 1).putInt(12).put(sub.array()).array());
+		}
+		ByteArrayOutputStream out = new ByteArrayOutputStream();
+		ByteBuffer dir = ByteBuffer.allocate(12 + 16 * tables.size());
+		dir.putInt(0x00010000).putShort((short) tables.size()).putShort((short) 0).putShort((short) 0).putShort((short) 0);
+		int offset = dir.capacity();
+		for (var t : tables.entrySet()) {
+			dir.put(t.getKey().getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(0).putInt(offset).putInt(t.getValue().length);
+			offset += (t.getValue().length + 3) & ~3;
+		}
+		out.writeBytes(dir.array());
+		for (byte[] t : tables.values()) out.writeBytes(Arrays.copyOf(t, (t.length + 3) & ~3));
+		return out.toByteArray();
 	}
 
 	private static int count(byte[] bitmap) {

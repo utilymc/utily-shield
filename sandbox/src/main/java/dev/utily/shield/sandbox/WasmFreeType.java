@@ -46,6 +46,8 @@ public final class WasmFreeType {
 
 	/** FreeType's load flags that Minecraft uses (from freetype.h). */
 	public static final int LOAD_DEFAULT = 0, LOAD_NO_HINTING = 1 << 1, LOAD_RENDER = 1 << 2, LOAD_NO_AUTOHINT = 1 << 15;
+	/** FreeType's tag for Unicode charmaps ('unic'), for {@link Face#selectCharmap}. */
+	public static final int ENCODING_UNICODE = 0x756E6963;
 
 	/** The module, parsed once. */
 	static WasmModule module() {
@@ -129,8 +131,8 @@ public final class WasmFreeType {
 		private final WasiPreview1 wasi;
 		private final Instance instance;
 		private final Memory memory;
-		private final ExportFunction free, close, setPixelSizes, setShift, faceInfo, charIndex, firstChar, nextChar,
-				loadGlyph, render, glyphInfo, bitmapPitch, bitmap;
+		private final ExportFunction free, close, setPixelSizes, setShift, faceInfo, selectCharmap, charIndex, firstChar,
+				nextChar, loadGlyph, render, glyphInfo, bitmapPitch, bitmap;
 		private final int scratch, data, face;
 		private final String family, format;
 		private final int version;
@@ -148,6 +150,7 @@ public final class WasmFreeType {
 				setPixelSizes = instance.export("sf_set_pixel_sizes");
 				setShift = instance.export("sf_set_shift");
 				faceInfo = instance.export("sf_face_info");
+				selectCharmap = instance.export("sf_select_charmap");
 				charIndex = instance.export("sf_char_index");
 				firstChar = instance.export("sf_first_char");
 				nextChar = instance.export("sf_next_char");
@@ -222,6 +225,11 @@ public final class WasmFreeType {
 		public int[] info() throws SandboxException {
 			run(() -> call(faceInfo, face, scratch));
 			return ints(12);
+		}
+
+		/** FT_Select_Charmap, e.g. with {@link WasmFreeType#ENCODING_UNICODE}: 0 or FreeType's error. */
+		public int selectCharmap(int encoding) throws SandboxException {
+			return run(() -> call(selectCharmap, face, encoding));
 		}
 
 		public int charIndex(int codepoint) throws SandboxException {
