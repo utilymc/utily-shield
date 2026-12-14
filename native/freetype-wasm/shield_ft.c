@@ -96,6 +96,11 @@ EXPORT("sf_format") const char *sf_format(FT_Face face) { return FT_Get_Font_For
 
 // ---------------------------------------------------------------------------------------------------- characters
 
+// FT_Select_Charmap: 0 or FreeType's error. The encoding is FreeType's tag, e.g. FT_ENCODING_UNICODE ('unic').
+EXPORT("sf_select_charmap") int sf_select_charmap(FT_Face face, int encoding) {
+	return FT_Select_Charmap(face, (FT_Encoding)encoding);
+}
+
 EXPORT("sf_char_index") int sf_char_index(FT_Face face, int codepoint) {
 	return (int)FT_Get_Char_Index(face, (FT_ULong)codepoint);
 }
