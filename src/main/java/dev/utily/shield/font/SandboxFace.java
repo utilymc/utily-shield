@@ -26,7 +26,7 @@ import static org.lwjgl.system.MemoryUtil.*;
  */
 public final class SandboxFace {
 	/** FreeType's error codes we hand back (fterrdef.h). */
-	static final int ERR_INVALID_ARGUMENT = 0x06, ERR_INVALID_HANDLE = 0x23, ERR_INVALID_CHARMAP = 0x26;
+	static final int ERR_INVALID_ARGUMENT = 0x06, ERR_INVALID_HANDLE = 0x23;
 
 	final String font;
 	/** The struct Minecraft holds as its {@code FT_Face}, and the glyph slot it points to. */
@@ -53,15 +53,15 @@ public final class SandboxFace {
 		return alive() ? face.format() : null;
 	}
 
-	/** FreeType picks a Unicode charmap when it opens a font; a font without one has no characters. */
+	/**
+	 * FreeType picks a Unicode charmap when it opens a font, so the sandbox face already has it. A font whose charmap
+	 * leads to no glyph at all (one without a maxp table, say) is not an error for native FreeType either: it loads
+	 * with no characters. An error here would make Minecraft drop the whole font it belongs to, {@code
+	 * minecraft:default} included, and with it the resource pack.
+	 */
 	public synchronized int selectUnicode() {
 		if (!alive()) return dead("charmap");
-		try {
-			face.firstChar(glyph);
-			return glyph[0] != 0 ? 0 : ERR_INVALID_CHARMAP;
-		} catch (WasmFreeType.SandboxException e) {
-			return failed(e, ERR_INVALID_CHARMAP);
-		}
+		return 0;
 	}
 
 	public synchronized int setPixelSizes(int width, int height) {
