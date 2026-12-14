@@ -4,7 +4,7 @@
 
 [![Source code](https://raw.githubusercontent.com/utilymc/utily-shield/main/modrinth/images/button-source.png)](https://github.com/utilymc/utily-shield) [![Release notes](https://raw.githubusercontent.com/utilymc/utily-shield/main/modrinth/images/button-notes.png)](https://utilymc.net/shield/download/)
 
-> **Alpha.** 0.1.0 is the first public version. It puts fonts in the sandbox; shaders, images and sounds follow (see the roadmap below).
+> **Alpha.** 0.1.1 is the current version, a hotfix for 0.1.0. It puts fonts in the sandbox; shaders, images and sounds follow (see the roadmap below).
 
 ## At a glance
 

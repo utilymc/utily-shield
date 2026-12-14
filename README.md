@@ -8,9 +8,10 @@ of Utily.
 
 Utily Shield is open source under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only).
 
-**Status:** 0.1.0 is the first alpha. It puts fonts in the sandbox; shaders, images and sounds follow (see the
-roadmap on [utilymc.net/shield](https://utilymc.net/shield/)). Release notes: [English](release-notes/0.1.0/en_us/desc.md),
-[German](release-notes/0.1.0/de_de/desc.md).
+**Status:** 0.1.1 is the current alpha, a hotfix for 0.1.0. It puts fonts in the sandbox; shaders, images and sounds
+follow (see the roadmap on [utilymc.net/shield](https://utilymc.net/shield/)). Release notes of 0.1.1:
+[English](release-notes/0.1.1/en_us/desc.md), [German](release-notes/0.1.1/de_de/desc.md),
+[French](release-notes/0.1.1/fr_fr/desc.md); of 0.1.0: [English](release-notes/0.1.0/en_us/desc.md).
 
 ## What it does
 
@@ -43,7 +44,7 @@ Fabric Loader 0.17 or newer. No Fabric API needed.
 ## Build
 
 ```
-gradlew buildAll              one jar per Minecraft version into build/release (version 0.1.0-0.dev+<commit>)
+gradlew buildAll              one jar per Minecraft version into build/release (version 0.1.1-0.dev+<commit>)
 gradlew buildAll -Prelease    the same with the plain version
 ```
 
